@@ -222,8 +222,13 @@ $$('.rv,.mk').forEach(el=>ro.observe(el));
 const hv=$('#heroVid');
 if(hv.getAttribute('src')&&!reduce&&!conn.saveData){
   /* start only once the browser reports it can play through (or after 3 s on slow links), so the first seconds are not choppy */
-  let ok=false,vis=true;
-  const go=()=>{if(ok&&vis&&!document.hidden)hv.play().catch(()=>{})};
+  let ok=false,vis=true,armed=false;
+  /* if the browser refuses autoplay (iOS Low Power Mode, a site/browser autoplay setting), retry on the visitor's first real gesture instead of staying on the poster */
+  const gestures=['pointerdown','touchend','keydown','click'];
+  const disarm=()=>{if(armed){armed=false;gestures.forEach(n=>removeEventListener(n,go,true))}};
+  const arm=()=>{if(!armed){armed=true;gestures.forEach(n=>addEventListener(n,go,true))}};
+  const go=()=>{if(!(ok&&vis&&!document.hidden)||!hv.paused)return;const p=hv.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='NotAllowedError')arm()})};
+  hv.addEventListener('playing',disarm);
   const ready=()=>{if(!ok){ok=true;go()}};
   if(hv.readyState>=4)ready();else{hv.addEventListener('canplaythrough',ready,{once:true});setTimeout(ready,3000)}
   document.addEventListener('visibilitychange',()=>document.hidden?hv.pause():go());
